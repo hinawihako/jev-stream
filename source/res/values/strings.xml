@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acc_desc">读取屏幕上显示的文字并实时翻译，译文以悬浮窗形式显示。不截图、不上传屏幕内容，文本仅在本机处理（除非你在设置里启用云端引擎）。</string>
+    <string name="app_name">JEV 流式同传</string>
+</resources>

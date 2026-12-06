@@ -71,10 +71,11 @@
 
 ```
 docs/                  GitHub Pages 体验说明页（含截图）
-dist/                  本地构建产物（不入库；APK 走 Release）
+script/build.ps1       一键构建脚本（JDK21 + Android SDK build-tools）
+source/               2.2.1 完整 Java 源码 + 129 项纯 JVM 测试（构建说明见 source/BUILD.md）
 ```
 
 ## 许可与数据
 
 - 训练语料基于公开中英平行句对构建，不包含未授权数据。
-- 本仓库只发布产物与说明；如需源码用于评审，可联系团队。
+- 完整源码与测试在本仓库 source/，可按 source/BUILD.md 独立构建。

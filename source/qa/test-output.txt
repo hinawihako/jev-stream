@@ -1,0 +1,227 @@
+JEV-Stream 2.2 core test suite
+(pure JVM, no Android runtime)
+
+== T01 RingBuffer 识别器重启期间不丢音
+  PASS  停顿 2s 后可读样本数  [expect=32000 actual=32000]
+  PASS  全部读回  [expect=32000 actual=32000]
+  PASS  无丢样  [expect=0 actual=0]
+
+== T02 RingBuffer 超出容量时按丢最旧并计数
+  PASS  只保留最近一环  [got=3200]
+  PASS  丢样被计数  [3200.0 > 0.0]
+
+== T03 EnergyVad 给出真静音时长
+  PASS  底噪不算语音  [rms=-84.3]
+  PASS  语音被检出  [rms=-10.9]
+  PASS  说话中静音为 0  [expect=0 actual=0]
+  PASS  静音时长接近 800ms（扣掉 200ms hangover）  [silence=800]
+
+== T04 EnergyVad 削波检测
+  PASS  削波率 > 0.9  [1.0 > 0.9]
+
+== T05 稳定前缀：连续两次不变的前缀才提交
+  PASS  首次观测无稳定前缀  [expect= actual=]
+  PASS  第二次取公共前缀并对齐词边界  [expect=we should actual=we should]
+  PASS  稳定前缀单调增长  [stable=we should keep]
+  PASS  不会切出半个单词  [stable=[we should keep]]
+
+== T06 稳定前缀：CJK 可按字切
+  PASS  中文公共前缀  [expect=我们应该 actual=我们应该]
+
+== T07 InputGate 规则
+  PASS  R1 空内容被拒  [expect=REJECT actual=REJECT]
+  PASS  R1 纯标点被拒  [expect=REJECT actual=REJECT]
+  PASS  R4 乱码被拒  [expect=REJECT actual=REJECT]
+  PASS  R2 完全重复被 HOLD  [expect=HOLD actual=HOLD]
+  PASS  R6 过期 seq 被拒  [expect=REJECT actual=REJECT]
+
+== T08 InputGate 只提交稳定增量
+  PASS  第二次给出增量提交  [v1=HOLD v2=ACCEPT submit=[the meeting starts]]
+  PASS  终态必定提交  [expect=ACCEPT actual=ACCEPT]
+  PASS  终态只给未提交部分  [submit=[ at nine] committed before=the meeting starts]
+
+== T09 InputGate 整段改写检测
+  PASS  ASR 推翻前文被识别为 rewrite  [rewrite=true]
+
+== T10 InputGate 防抖
+  PASS  防抖窗口内 HOLD  [expect=HOLD actual=HOLD]
+  PASS  防抖原因正确  [rule=R8]
+
+== T11 InputGate 低电平降级但不丢内容
+  PASS  低电平仍然提交  [expect=ACCEPT actual=ACCEPT]
+  PASS  质量分被压低  [0.65 < 0.8]
+  PASS  原因里标注降级  [终态提交（电平过低 -55dB）]
+
+== T12 Preflight 阻断与告警分离
+  PASS  缺录音权限 → 不可开播  [不可开播：1 项阻断，4 项告警]
+  PASS  权限齐备 → 可开播  [可开播，5 项告警]
+  PASS  未下发识别语种计为告警  [5.0 > 0.0]
+
+== T13 上下文层：增量源文累积与取走
+  PASS  源文按语种规则拼接  [expect=the meeting starts at nine actual=the meeting starts at nine]
+  PASS  待翻译增量  [expect=the meeting starts at nine actual=the meeting starts at nine]
+  PASS  取走后清空  [expect= actual=]
+
+== T14 上下文层：译文只追加不改写
+  PASS  首次全量  [expect=会议九点开始 actual=会议九点开始]
+  PASS  重复候选不再播  [expect= actual=]
+  PASS  只播新增  [expect=，在三号楼 actual=，在三号楼]
+  PASS  已提交前缀登记  [expect=会议九点开始，在三号楼 actual=会议九点开始，在三号楼]
+
+== T15 上下文层：模型换说法时不推翻已播内容
+  PASS  不会把已播出的部分再播一遍  [inc=[整开始，地点三号楼]]
+  PASS  仍然给出可追加内容  [inc=[整开始，地点三号楼]]
+
+== T16 上下文层：滚动窗口按条数和字符数裁剪
+  PASS  话轮条数被裁到上限  [expect=3 actual=3]
+  PASS  上文块包含最近话轮  [turn 3 content => 第3轮内容 | turn 4 content => 第4轮内容 | turn 5 content => 第5轮内容]
+  PASS  上文块不含最老话轮  [turn 3 content => 第3轮内容 | turn 4 content => 第4轮内容 | turn 5 content => 第5轮内容]
+  PASS  上文块长度受限  [len=71]
+
+== T17 上下文层：术语一致性与淘汰
+  PASS  术语块含两条  [Wait-k=Wait-k; SLA=服务等级协议]
+  PASS  术语数  [expect=2 actual=2]
+
+== T18 上下文层：指代候选采集
+  PASS  专名进入指代候选  [[Tom, Mary, 1250000]]
+  PASS  数字进入指代候选  [[Tom, Mary, 1250000]]
+
+== T19 上下文层：整段改写时丢弃未提交状态
+  PASS  源文被替换  [expect=the bank transfer fee actual=the bank transfer fee]
+  PASS  已提交译文清空  [expect= actual=]
+  PASS  待翻译为新全文  [expect=the bank transfer fee actual=the bank transfer fee]
+
+== T20 上下文层：锁定语种
+  PASS  首次锁定  [expect=en actual=en]
+  PASS  可被 JEV 决策覆盖  [expect=ta actual=ta]
+  PASS  unknown 不覆盖  [expect=ta actual=ta]
+
+== T21 门控：高置信直接放行
+  PASS  PASS  [expect=PASS actual=PASS]
+
+== T22 门控：waitK 真正生效（2.1 该字段管线零引用）
+  PASS  新增 token 不足 → WAIT  [expect=WAIT actual=WAIT]
+  PASS  原因点明 wait-k  [wait-k 未满（新增 1/2 token）→ 缓冲]
+  PASS  新增够了 → PASS  [expect=PASS actual=PASS]
+  PASS  终态绕过 waitK  [expect=PASS actual=PASS]
+
+== T23 门控：风险超阈值直接复核
+  PASS  BLOCK  [expect=BLOCK actual=BLOCK]
+  PASS  原因是风险  [风险分 0.90 超阈值 → 复核]
+
+== T24 门控：中间带缓冲 + 超时降级放行
+  PASS  中间带 → WAIT  [expect=WAIT actual=WAIT]
+  PASS  超时 → 降级放行  [expect=PASS actual=PASS]
+  PASS  标注 low_confidence_pass  [等待超时 → 降级放行(low_confidence_pass)]
+
+== T25 顺序闸门：乱序结果按 seq 放行（2.1 会乱播）
+  PASS  空洞未填前不放行  [expect=0 actual=0]
+  PASS  补齐后按序放行  [expect=[1, 2, 3] actual=[1, 2, 3]]
+
+== T26 顺序闸门：空洞超时跳过，不卡住输出
+  PASS  超时前不放行  [expect=0 actual=0]
+  PASS  超时后跳过空洞放行  [expect=[5] actual=[5]]
+  PASS  跳过数被统计  [4.0 > 0.0]
+
+== T27 顺序闸门：过期结果被丢弃
+  PASS  seq 小于已放行 → 丢弃  [expect=0 actual=0]
+
+== T28 JEV：话轮判断采信声学静音，回调推算静音打折
+  PASS  同样 800ms，VAD 来源的话轮闭合置信更高  [0.7162480137085078 > 0.5175853363254121]
+
+== T29 JEV：风险判断命中金额
+  PASS  金额触发风险判断  [risk=0.76]
+  PASS  风险分达到阻断阈值  [0.76 >= 0.75]
+
+== T30 JEV：过期标志按时间窗复位（2.1 一次置位永不复位）
+  PASS  初始无过期
+
+== T31 校准器闭环：有反馈后 ECE 可计算且置信被修正
+  PASS  有反馈后置信被拉低  [0.357560134455508 < 0.8358369972092384]
+  PASS  ECE 可度量  [0.5858369972092385 > 0.0]
+
+== T32 TTS 背压：积压清队、过旧丢弃
+  PASS  首条正常播  [expect=SPEAK actual=SPEAK]
+  PASS  第二条正常播  [expect=SPEAK actual=SPEAK]
+  PASS  超出队列上限 → FLUSH  [expect=FLUSH actual=FLUSH]
+  PASS  过旧内容 → DROP  [expect=DROP actual=DROP]
+  PASS  丢弃被统计  [1.0 > 0.0]
+
+== T33 token 计数：中英各自口径
+  PASS  英文按空格  [expect=4 actual=4]
+  PASS  中文按两字  [expect=3 actual=3]
+
+== T34 目标语言不再写死（2.1 选 en 得到中文）
+  PASS  zh  [expect=Simplified Chinese actual=Simplified Chinese]
+  PASS  en  [expect=English actual=English]
+  PASS  ta  [expect=Tamil actual=Tamil]
+  PASS  ja  [expect=Japanese actual=Japanese]
+  PASS  提示词目标语言为英文  [You are a simultaneous interpreter. Translate the incoming speech fragment into ]
+  PASS  未被写死成中文
+
+== T35 识别语种标签下发（2.1 从未下发）
+  PASS  zh-CN  [expect=zh-CN actual=zh-CN]
+  PASS  en-US  [expect=en-US actual=en-US]
+  PASS  ja-JP  [expect=ja-JP actual=ja-JP]
+  PASS  auto 由上层处理
+
+== T36 提示词带上下文与术语
+  PASS  含上文
+  PASS  含术语表
+  PASS  含逐字保留
+  PASS  含指代候选
+  PASS  含指代不猜
+  PASS  数字段强调逐字
+  PASS  未完句不补结尾
+
+== T37 SSE 增量解析
+  PASS  增量拼接  [expect=会议九点开始 actual=会议九点开始]
+  PASS  两个增量  [expect=2 actual=2]
+  PASS  收到结束标记
+
+== T38 SSE 解析：转义与空 delta
+  PASS  换行转义  [expect=a
+b actual=a
+b]
+  PASS  引号转义  [expect=say "hi" actual=say "hi"]
+  PASS  role-only chunk 不产出
+  PASS  content=null 不产出
+  PASS  非流式取 message  [expect=完整译文 actual=完整译文]
+
+== T39 语种识别回归（保持 2.1 行为）
+  PASS  英文  [expect=en actual=en]
+  PASS  中文  [expect=zh actual=zh]
+  PASS  空串为 unknown  [unknown]
+
+== T40 术语词典回归
+  PASS  Wait-k 命中保留策略
+  PASS  代词被识别
+
+== T41 编排层：乱序返回仍按 seq 顺序输出
+  PASS  输出非空  [seqs=[1, 2, 3]]
+  PASS  输出严格按 seq 递增  [expect=[1, 2, 3] actual=[1, 2, 3]]
+
+== T42 编排层：被取代的 partial 不再浪费翻译请求
+  PASS  翻译调用次数少于片段数（旧请求被取消）  [1.0 < 5.0]
+  PASS  最后一个片段一定被翻译  [calls=[5]]
+
+== T43 编排层：上下文层保证译文不重复播出
+  PASS  相同译文只播一次  [expect=1 actual=1]
+
+== T44 检验层 + 上下文层联动：整段改写后重新全量翻译
+  PASS  检验层标记 rewrite
+  PASS  上下文丢弃旧译文  [expect= actual=]
+  PASS  重新全量翻译  [expect=actually I mean the bank transfer fee actual=actually I mean the bank transfer fee]
+
+== T45 端到端延迟指标口径
+  PASS  p50 端到端  [expect=1200 actual=1200]
+  PASS  旧口径仍可比对  [p50FirstAudio=300]
+  PASS  丢样统计  [expect=160 actual=160]
+  PASS  重启统计  [expect=1 actual=1]
+  PASS  平均重启间隙  [expect=40 actual=40]
+  PASS  改写统计  [expect=1 actual=1]
+  PASS  检验层通过率  [expect=0.5 actual=0.5 tol=0.001]
+
+================================
+  total 129 · passed 129 · failed 0
+================================

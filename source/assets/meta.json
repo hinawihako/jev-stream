@@ -1,0 +1,29 @@
+{
+  "pairs": 77076,
+  "raw_links": 78133,
+  "zh_vocab": 8388,
+  "en_zh_lex": 46253,
+  "zh_en_lex": 23384,
+  "phrases": 104099,
+  "bigrams": 120000,
+  "tm": 70000,
+  "max_rel_len": 1,
+  "zh_tokens": 441988,
+  "en_tokens": 515263,
+  "ibm_iters": 5,
+  "train_seconds": 54.1,
+  "sample_top_words": [
+    "汤姆",
+    "我们",
+    "什么",
+    "没有",
+    "一个",
+    "他们",
+    "这个",
+    "喜欢",
+    "知道",
+    "玛丽",
+    "可以",
+    "工作"
+  ]
+}
